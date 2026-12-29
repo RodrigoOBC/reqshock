@@ -23,7 +23,7 @@ Playwright already supports HTTP-only tests. ReqShock will build on that capabil
 2. Fixtures and API assertions, including JSON Schema validation.
 3. ACA CLI scaffold.
 4. API operation execution report and browser-free CI validation.
-5. Release candidate and documentation.
+5. Release candidate (documentation evolves with every change).
 
 Full OpenAPI coverage and integration with [SpecShock](https://github.com/RodrigoOBC/specshock) are future work, not prerequisites for the MVP.
 
@@ -34,6 +34,10 @@ Full OpenAPI coverage and integration with [SpecShock](https://github.com/Rodrig
 - [Issue backlog](https://github.com/RodrigoOBC/reqshock/issues)
 
 All examples in the design documents are proposed interfaces, not working code.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for project skill setup and the mandatory same-PR documentation policy.
 
 ## License
 
