@@ -18,6 +18,7 @@ Playwright already supports HTTP-only tests. ReqShock will build on that capabil
 
 ## Roadmap
 
+0. Reverse-engineer the API-only parts of Playwright using the [project skill](.agents/skills/playwright-api-reverse-engineering/SKILL.md) and review the findings.
 1. Core package and isolated HTTP client.
 2. Fixtures and API assertions, including JSON Schema validation.
 3. ACA CLI scaffold.
