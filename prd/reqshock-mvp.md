@@ -74,6 +74,7 @@ See [architecture and proposed public API](../docs/architecture.md). Limit frame
 
 One maintainer, assisted by AI and with independent human verification. Estimate 2–4 weeks part-time after agreement on the public interface (not a deadline).
 
+0. Inspect the pinned Playwright release using the [project discovery skill](../.agents/skills/playwright-api-reverse-engineering/SKILL.md); review the research and reconcile the proposed design before implementing RQ-01.
 1. Package foundation and deterministic test server (RQ-01).
 2. HTTP client, isolation and auth fixtures (RQ-02, RQ-03).
 3. Assertions and contract validation (RQ-04).
