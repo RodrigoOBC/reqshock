@@ -10,7 +10,20 @@ Use a Node.js version supported by the Skills CLI (22.20+ for the pinned release
 npx --yes skills@1.13.1 install --frozen-lockfile --agent opencode --no-telemetry
 ```
 
-This restores the reviewed [documentation-writer](https://github.com/github/awesome-copilot/blob/ea868734db309b254d2aad21a2e6bc04b71f2304/skills/documentation-writer/SKILL.md) from the tracked lockfile into `.agents/skills/documentation-writer`. It is a third-party skill; its installed copy is ignored, while the ReqShock-authored reverse-engineering skill remains tracked. Do not update the lock automatically or bypass its integrity checks. Review the source and lock diff before changing versions. The REST and HTTP tests use pnpm; this command is specifically the pinned skills installer.
+This restores the three reviewed third-party skills into `.agents/skills/` from the tracked lockfile:
+
+- [documentation-writer](https://github.com/github/awesome-copilot/blob/ea868734db309b254d2aad21a2e6bc04b71f2304/skills/documentation-writer/SKILL.md)
+- [tdd](https://github.com/mattpocock/skills/blob/558baad362af1352fb24c7998d758ba15ed8d581/skills/engineering/tdd/SKILL.md)
+- [code-review](https://github.com/mattpocock/skills/blob/558baad362af1352fb24c7998d758ba15ed8d581/skills/engineering/code-review/SKILL.md)
+
+Their installed copies are ignored, while the ReqShock-authored reverse-engineering skill remains tracked. Do not update the lock automatically or bypass its integrity checks. Review the source and lock diff before changing versions. The REST and HTTP tests use pnpm; this command is specifically the pinned skills installer.
+
+## Test-driven implementation and review
+
+- Read the originating issue, relevant documentation, and approved acceptance criteria.
+- Use `tdd` for behavior changes. Agree on the public test boundary before the first failing test. Iterate in small red/green slices using independent expectations and a deterministic local server; keep external services and real credentials out of default tests. Save actual test results. Non-runtime changes require appropriate non-runtime verification instead.
+- Use `code-review` before opening or updating a code PR. Confirm the target base branch and review the diff against it. Check both repository standards and the issue/specification independently; documentation must be reviewed too. Resolve blockers and rerun affected checks. If an independent review or a spec cannot be obtained, explicitly report the gap.
+- Do not treat AI review as human approval; the maintainer still reviews and controls merges.
 
 ## Documentation standard
 
@@ -30,7 +43,8 @@ For public code, document useful contracts, defaults and failure behavior rather
 
 ## Definition of Done
 
-- Scope matches the approved issue; implementation and relevant tests are reviewed.
+- Scope matches the approved issue; behavior changes have verified TDD evidence and relevant tests.
+- Code review has considered standards and the originating specification; blockers are resolved and limitations reported.
 - Every change is described in the PR; affected docs and examples are updated in that same PR.
 - New or changed public interfaces have accurate source documentation and reference entries.
 - Examples and quality checks are verified; any remaining limitations are explicit.
