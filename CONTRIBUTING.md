@@ -18,6 +18,12 @@ This restores the three reviewed third-party skills into `.agents/skills/` from 
 
 Their installed copies are ignored, while the ReqShock-authored reverse-engineering skill remains tracked. Do not update the lock automatically or bypass its integrity checks. Review the source and lock diff before changing versions. The REST and HTTP tests use pnpm; this command is specifically the pinned skills installer.
 
+## OpenCode workflow
+
+From the repository root, restore the locked skills and select the `framework-engineer` primary agent in OpenCode. Its project definition is [`.opencode/agents/framework-engineer.md`](.opencode/agents/framework-engineer.md). It uses the session's selected model; no provider, model or reasoning tier is hardcoded.
+
+For the first task, ask it to work on GitHub issue #9 (upstream discovery only). After the maintainer reviews the research, it can implement approved issues one by one. The agent uses the quality gates below, including independent code review before a code PR.
+
 ## Test-driven implementation and review
 
 - Read the originating issue, relevant documentation, and approved acceptance criteria.
