@@ -1,6 +1,6 @@
 # ReqShock ⚡ — MVP Product Requirements
 
-**Status:** Proposed, pre-alpha. No runtime implementation, release, or claim of measured performance.
+**Status:** Pre-alpha. The maintainer approved the [issue #9 discovery decisions](../docs/research/playwright-api-engine.md#approved-decisions-and-remaining-questions). No runtime implementation, release, or claim of measured performance.
 
 ## TL;DR
 
@@ -34,11 +34,11 @@ No full Playwright fork or custom test runner; no browser automation, UI, deskto
 | ID | Priority | Requirement | Acceptance |
 | --- | --- | --- | --- |
 | RQ-01 | Must | Installable, typed library with Playwright Test as a compatible peer dependency; CLI in same package. | Build/package dry run and install the packed tarball into a clean consumer; imports resolve and declarations type-check on documented supported Node/Playwright versions. No browser download or launch required. |
-| RQ-02 | Must | Reusable HTTP client backed by APIRequestContext; GET, POST, PUT, PATCH, DELETE, query parameters, JSON bodies, headers and explicit request timeouts. | Local tests demonstrate method, body and header fidelity, correct handling of 2xx/4xx/5xx responses, measured elapsed time, sanitized transport errors and no hidden retries. Disallow redirects and cross-origin targets by default. |
-| RQ-03 | Must | Per-test contexts, API client fixtures and optional explicitly configured bearer auth. An independent anonymous context never inherits auth or cookies. | Two concurrent tests cannot share cookies; authenticated positive and unauthenticated negative requests are isolated; dispose contexts after success/failure. Required configuration fails clearly if absent. |
+| RQ-02 | Must | Reusable HTTP client backed by `APIRequestContext`; GET, POST, PUT, PATCH, DELETE, query parameters, JSON bodies and headers. Require a trusted `baseURL` even for borrowed contexts. Default request timeout: 30,000 ms; only finite positive overrides. | Local tests demonstrate request fidelity, 2xx/3xx/4xx/5xx responses, measured elapsed time, sanitized transport errors and no hidden transport retries. Reject unsafe targets and zero timeout before sending. Only the trusted origin receives requests even when a borrowed context has a different base. Never follow redirects or dispose borrowed contexts. |
+| RQ-03 | Must | Separate per-test API and anonymous fixtures with optional explicit bearer auth for the API fixture only. The anonymous context may retain its own response cookies but never inherits cookies or credentials. | Two concurrent tests cannot share cookies. Verify authenticated success and anonymous rejection. Reject missing required settings and conflicting inherited runner configuration before sending. Dispose owned contexts after success and failure. |
 | RQ-04 | Must | Assertions for exact status, header, JSON schema and optional wall-clock duration threshold. | Positive and negative controls prove failures; AJV supports JSON Schema draft-07 and standard formats, with strict, non-mutating validation. Invalid schema, non-JSON and mismatch are distinguishable. No raw secret-bearing values printed. |
 | RQ-05 | Must | CLI `reqshock init` creates an ACA starter in an empty destination. | Folders/files for configuration, clients, builders, fixtures, assertions, schemas and resource/method specs; .env.example and .gitignore; setup instructions. Existing files never silently overwritten. The generated suite builds and runs against the bundled deterministic demo target. |
-| RQ-06 | Must | Lightweight operation execution summary, opt-in reporter using explicit HTTP method + route template. | Group final test outcomes by declared operation; passed/failed/skipped/not executed are distinct; multiple tests do not imply complete coverage. No raw URLs, query strings, payloads, tokens or user identifiers. No percentage without an explicit denominator (not in MVP). |
+| RQ-06 | Must | Opt-in operation summary using explicit HTTP method + route template. Track declarations separately from actual invocations. | Group final Playwright test outcomes by operation without double-counting retries. Distinguish passed, failed, skipped and not executed; a declaration alone never proves execution. Preserve runner exit status. No raw URLs, query strings, payloads, tokens, user identifiers, coverage claims or percentages. |
 | RQ-07 | Must | Reproducible demo, quality gate, documentation and package candidate. | Local mock fixture/demo server with predictable behavior, GET/POST success, schema failure control, invalid input and auth rejection; full tests and typecheck in CI without browser install. Include FARM Task Lab as optional external example after verifying its actual contract. |
 | RQ-08 | Later | Import OpenAPI and map covered/uncovered operations; integrate SpecShock change-to-test reports. | Separate design and acceptance criteria after MVP. |
 
@@ -66,7 +66,7 @@ A QA engineer joining a service team already understands Playwright and TypeScri
 
 ## Technical considerations
 
-Node.js LTS, TypeScript, pnpm, Playwright Test/APIRequestContext and AJV. Confirm exact supported versions at implementation, then lock reproducible development dependencies and declare tested peer ranges. One npm package and CLI initially; no server-side ReqShock service. Use native Playwright scheduling, hooks, filtering, and reporting; avoid wrappers that duplicate its runner. For the package name, verify availability/ownership before any publish; choose a scoped name if necessary.
+Start validation with Node.js 24 LTS and `@playwright/test` 1.66.1, using TypeScript, pnpm, `APIRequestContext` and AJV. These are initial validation targets, not a compatibility claim. Lock reproducible development dependencies and declare only tested peer ranges. One npm package and CLI initially; no server-side ReqShock service. Use native Playwright scheduling, hooks, filtering, and reporting; avoid wrappers that duplicate its runner. For the package name, verify availability/ownership before any publish; choose a scoped name if necessary.
 
 See [architecture and proposed public API](../docs/architecture.md). Limit framework logs to safe metadata, keep configuration and credentials local, disable trace artifacts in the generated API project by default and document that user-supplied reporters, traces and assertions can still expose data.
 
@@ -74,7 +74,7 @@ See [architecture and proposed public API](../docs/architecture.md). Limit frame
 
 One maintainer, assisted by AI and with independent human verification. Estimate 2–4 weeks part-time after agreement on the public interface (not a deadline).
 
-0. Inspect the pinned Playwright release using the [project discovery skill](../.agents/skills/playwright-api-reverse-engineering/SKILL.md); review the research and reconcile the proposed design before implementing RQ-01.
+0. [Playwright discovery](../docs/research/playwright-api-engine.md) reviewed and design decisions approved. Implementation is a separate step.
 1. Package foundation and deterministic test server (RQ-01).
 2. HTTP client, isolation and auth fixtures (RQ-02, RQ-03).
 3. Assertions and contract validation (RQ-04).
@@ -85,7 +85,7 @@ MVP acceptance requires all Must requirements to pass. Publishing to npm or tagg
 
 ## Open questions
 
-- Confirm public naming and supported Node/Playwright compatibility before implementation.
+- Confirm public naming and establish the supported Node/Playwright range through clean-consumer validation.
 - Decide package name and version policy after registry checks.
 - Expand authentication strategies and OpenAPI dialects only from demonstrated user needs.
 

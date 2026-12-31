@@ -1,6 +1,6 @@
 # Architecture and proposed public API
 
-**Status:** proposed design only. Names and examples below are not implemented.
+**Status:** pre-alpha. The maintainer approved the [issue #9 research](research/playwright-api-engine.md) and the origin, isolation, timeout, reporting and validation decisions below. API names and examples remain proposals. Nothing is implemented yet.
 
 ## Decision: extension, not a fork
 
@@ -47,7 +47,7 @@ Layers are responsibilities, not a requirement for empty directories. The librar
 
 | Export | Contract |
 | --- | --- |
-| `ApiClient` | Constructor takes a borrowed Playwright APIRequestContext. Methods `get/post/put/patch/delete` accept a same-origin path and options (headers, query parameters, JSON body when applicable, timeout and explicit route template). Return a promise of ApiResult. Never assert status automatically. Does not dispose a borrowed context. |
+| `ApiClient` | Requires a borrowed Playwright `APIRequestContext` and an explicit trusted `baseURL`. Methods `get/post/put/patch/delete` accept a root-relative path and options (headers, query parameters, JSON body when applicable, timeout and explicit route template). Return a promise of `ApiResult`. Never assert status automatically or dispose a borrowed context. |
 | `ApiResult` | Read-only method, route template (when supplied), HTTP status, durationMs and access to native APIResponse (escape hatch); async JSON parsing for assertions. Duration is elapsed monotonic wall clock for awaited transport response, not server response time or a benchmark. |
 | `test`, `expect` | Extended native Playwright test with typed `api` and `anonymousApi` test-scoped fixtures; re-export native expect. Optional config `reqshockBearerToken` (default unset), `baseURL` required when creating clients. Consumers can extend using Playwright's own fixture mechanism. |
 | `expectStatus(result, code)` | Exact status; expected/actual status diagnostic. |
@@ -106,10 +106,22 @@ The path and status above are a synthetic demonstration, not a statement of FARM
 ## Configuration and isolation
 
 - Consumer `config/settings.ts` is the single environment-loading/validation point. Use `BASE_URL` and optionally `API_TOKEN`; no silent empty fallback for a required setting. `.env.example` contains only dummy placeholders and `.env`/auth artifacts are ignored.
-- Native Playwright configuration points to API-only tests, supplies validated origin-only HTTP(S) baseURL and optional token through typed options. Paths include any API prefix. Fixtures explicitly pass their allowed configuration into standalone API contexts; they do not inherit browser storageState, cookies or auth headers.
-- Each test receives separate contexts for each requested fixture. The api fixture sets bearer Authorization only when configured; anonymousApi never receives it. Borrowed contexts supplied outside the fixtures remain the caller's responsibility. Dispose every owned context in finally even on failure.
-- Restrict absolute URLs, scheme-relative URLs and cross-origin target resolution. Keep redirects disabled (maxRedirects=0), TLS verification enabled, transport retries disabled and a documented default timeout (30s). A cross-origin redirect returns an observable 3xx, never forwarded auth.
-- Handle HTTP 4xx/5xx as testable responses (failOnStatusCode=false). Transport failures are separate sanitized exceptions; disable trace, video and screenshots in the starter. Do not claim redaction for native/user-provided output outside ReqShock's control.
+- The API-only project supplies the trusted `baseURL` and optional bearer token through typed options. Disable trace, video and screenshots in the starter. Native assertions, reporters and other user-controlled output are outside ReqShock's redaction guarantee.
+
+### Destination and request policy
+
+The explicit `baseURL` defines the allowed origin, not the context's hidden configuration. Playwright has [no public getter for the context base](research/playwright-api-engine.md#compatibility-and-gaps). A borrowed context's owner must ensure that its headers, cookies, credentials, proxy and TLS settings are appropriate for that origin. The client cannot certify those settings or prevent a configured HTTP authentication challenge from causing a second send.
+
+1. Require an HTTP(S) origin without credentials, non-root path, query or fragment. Put any API prefix in the request path. Accept a single leading slash; reject absolute and scheme-relative URLs, backslashes and control characters. Supply query parameters separately.
+2. Resolve the path against the trusted base, compare normalized origins and pass the validated **absolute URL** to Playwright. Never pass the relative input back to a context that could resolve it against a different base. Reject unsafe input before sending.
+3. Allow only supported request options. Reserve `Host`, `Authorization`, `Proxy-Authorization` and `Cookie` case-insensitively. Set `maxRedirects: 0`, `maxRetries: 0` and `failOnStatusCode: false`. Return 3xx, 4xx and 5xx for assertions; sanitize transport exceptions.
+4. Set the request timeout explicitly to 30,000 ms by default. Overrides must be finite and positive; zero would disable the timeout. Playwright's test timeout is independent and must leave enough time for setup and the request.
+
+### Fixture ownership
+
+Creating a standalone context under Playwright Test [can inherit runner options](research/playwright-api-engine.md#owned-contexts-and-safe-diagnostics). Check effective options, including nested `contextOptions`, before creation. Reject conflicting storage state, extra headers, HTTP credentials, client certificates, proxies and disabled TLS. Do not rely on omitted options to clear inherited values.
+
+Create a separate standalone context for each requested fixture in each test attempt, with empty initial storage, controlled headers and TLS verification enabled. Only `api` may receive the configured bearer token. `anonymousApi` may retain cookies received from its own responses during the attempt, but never inherits cookies or credentials. Dispose each owned context in `finally`, including after failure. Consumers must finish reading responses before teardown and may dispose individual responses early to release retained bodies.
 
 ## ACA scaffold contract
 
@@ -133,10 +145,15 @@ Use the project's rule of spec orchestration, reusable typed clients, lightweigh
 
 ## Reporter semantics
 
-Library fixtures record declared method/template per test invocation via minimal sanitized metadata; a borrowed context may opt out. Deduplicate the operation within a test attempt. Attribute final test result rather than interpreting each HTTP status as pass/fail (401 may be expected). Explicitly identify skipped cases with declared operation metadata when available; undiscovered/unexecuted operations remain unknown without an inventory. Distinguish a test that failed before making a call from an exercised operation. No coverage denominator or percentage. Smoke test across multiple workers, expected failures, retries and missing metadata. Never include raw header values, bodies or query strings in the report.
+Keep explicit operation declarations separate from invocation records. Use only validated method/template metadata. A borrowed client may opt out. A declaration alone is not evidence of execution.
+
+- A declared operation in an explicitly skipped test is **skipped**. A declared operation never invoked because setup failed is **not executed**. Without metadata the operation is unknown; do not invent an inventory or coverage percentage.
+- Deduplicate invocations per test attempt. Group by final Playwright test outcome, not HTTP status (an expected 401 can pass). Do not count retries as separate tests or credit an earlier-only operation with a later pass. Preserve the runner's exit status.
+- Verify multiple workers, expected failures, retries and missing metadata. Resolve [remaining attribution cases](research/playwright-api-engine.md#approved-decisions-and-remaining-questions) before implementing the reporter.
 
 ## Verification strategy
 
+- Start with Node.js 24 LTS and `@playwright/test` 1.66.1 as validation targets, not a supported range. Follow the [discovery verification plan](research/playwright-api-engine.md#verification-plan), including two-origin destination checks and conflicting runner settings.
 - Unit: request options and path safety, assertion controls, schema cache behavior, CLI conflict preflight, reporter aggregation.
 - Integration: deterministic local HTTP server; positive, alternate and auth scenarios, non-JSON, malformed/invalid schema, redirects, timeout, context disposal and data/cookie isolation across workers. Synthetic credentials prove negative redaction controls.
 - Package: pack and install in an isolated consumer directory, type-check, exercise bin and subpath exports, scaffold then run generated tests with no browser downloads or launch. Maintain reproducible lockfile.
