@@ -1,6 +1,6 @@
 # ReqShock ⚡ — MVP Product Requirements
 
-**Status:** Pre-alpha. The maintainer approved the [issue #9 discovery decisions](../docs/research/playwright-api-engine.md#approved-decisions-and-remaining-questions). No runtime implementation, release, or claim of measured performance.
+**Status:** Pre-alpha. The [package foundation](../README.md#verify-the-foundation) follows the approved [issue #9 discovery decisions](../docs/research/playwright-api-engine.md#approved-decisions-and-remaining-questions). No release or claim of measured performance.
 
 ## TL;DR
 

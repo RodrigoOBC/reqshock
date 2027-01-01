@@ -1,6 +1,6 @@
 # Architecture and proposed public API
 
-**Status:** pre-alpha. The maintainer approved the [issue #9 research](research/playwright-api-engine.md) and the origin, isolation, timeout, reporting and validation decisions below. API names and examples remain proposals. Nothing is implemented yet.
+**Status:** pre-alpha. The [package foundation and local test API](../README.md#verify-the-foundation) are implemented. The only public export is native `expect`. The other APIs and examples remain proposals based on the approved [issue #9 research](research/playwright-api-engine.md).
 
 ## Decision: extension, not a fork
 
@@ -57,7 +57,7 @@ Layers are responsibilities, not a requirement for empty directories. The librar
 | `reqshock/reporters/operations` | Playwright reporter subpath. Group explicit operation metadata, using final test outcomes. No inferred inventory or guarantee of coverage. |
 | `reqshock init` | CLI entry: create starter files in requested empty directory (default current directory); reject conflicting paths with nonzero status and no partial overwrite; no automatic network install. |
 
-All package paths are illustrative pending name and compatibility checks. Prefer a small typed public API; preserve native APIResponse so advanced callers can use ordinary Playwright features intentionally. For a route such as /tasks/42, the user explicitly supplies `/tasks/{id}` for operation reporting. Never infer or log the actual dynamic path. Report only method/validated template and outcomes; avoid raw URL, path IDs, credentials or payload.
+The local package uses `reqshock`; publication and subpaths remain unconfirmed. Prefer a small typed public API; preserve native APIResponse so advanced callers can use ordinary Playwright features intentionally. For a route such as /tasks/42, the user explicitly supplies `/tasks/{id}` for operation reporting. Never infer or log the actual dynamic path. Report only method/validated template and outcomes; avoid raw URL, path IDs, credentials or payload.
 
 ## Proposed consumer usage
 
