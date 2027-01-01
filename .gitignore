@@ -3,3 +3,13 @@
 /.agents/skills/documentation-writer
 /.agents/skills/tdd
 # skills:end
+
+node_modules/
+dist/
+test-results/
+playwright-report/
+*.tgz
+.env
+.env.*
+!.env.example
+playwright/.auth/
