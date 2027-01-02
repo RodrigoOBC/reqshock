@@ -24,6 +24,7 @@ try {
     },
   }));
   copyFileSync(new URL('consumer.mts', import.meta.url), join(consumer, 'consumer.mts'));
+  copyFileSync(new URL('fixtures.consumer.mts', import.meta.url), join(consumer, 'fixtures.spec.ts'));
   // Reuse locked resolutions: a frozen install need not cache registry metadata.
   // Only the consumer's private copy changes when pnpm adds the local tarball.
   copyFileSync('pnpm-lock.yaml', join(consumer, 'pnpm-lock.yaml'));
@@ -35,9 +36,12 @@ try {
   ], options);
   execFileSync('pnpm', [
     'exec', 'tsc', '--strict', '--module', 'NodeNext', '--target', 'ES2023',
-    '--types', 'node', 'consumer.mts',
+    '--types', 'node', '--outDir', 'build', 'consumer.mts', 'fixtures.spec.ts',
   ], options);
-  execFileSync(process.execPath, ['consumer.mjs'], options);
+  execFileSync(process.execPath, ['build/consumer.mjs'], options);
+  execFileSync('pnpm', [
+    'exec', 'playwright', 'test', 'fixtures.spec.ts', '--workers=1', '--reporter=dot',
+  ], options);
 } finally {
   rmSync(consumer, { recursive: true, force: true });
 }

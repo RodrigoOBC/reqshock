@@ -6,3 +6,4 @@
 export { expect } from '@playwright/test';
 
 export { ApiClient, type ApiResult } from './client/api-client.js';
+export { test, type ReqShockOptions } from './fixtures.js';
