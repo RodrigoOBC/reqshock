@@ -4,3 +4,5 @@
  * or reject on mismatch; await asynchronous matchers.
  */
 export { expect } from '@playwright/test';
+
+export { ApiClient, type ApiResult } from './client/api-client.js';

@@ -3,9 +3,12 @@ import { createServer } from 'node:http';
 import { text } from 'node:stream/consumers';
 
 /** Start a test-only loopback origin on a free port. Use `await using` to close it. */
-export async function startTestApi() {
+export async function startTestApi(redirectLocation = '/json') {
   const slowResponseGate = Promise.withResolvers<void>();
+  const slowStarted = Promise.withResolvers<void>();
+  let hits = 0;
   const server = createServer((request, response) => {
+    hits++;
     function json(status: number, data: unknown) {
       response.writeHead(status, { 'content-type': 'application/json' });
       response.end(JSON.stringify(data));
@@ -28,9 +31,14 @@ export async function startTestApi() {
     }
     if (url?.pathname === '/json') return json(200, { ok: true });
     if (url?.pathname === '/error') return json(500, { error: 'server_error' });
+    if (url?.pathname === '/reset') {
+      request.socket.destroy();
+      return;
+    }
     if (url?.pathname === '/slow') {
       response.writeHead(200, { 'content-type': 'application/json' });
       response.flushHeaders();
+      slowStarted.resolve();
       void slowResponseGate.promise.then(() => response.end(JSON.stringify({ ok: true })));
       return;
     }
@@ -40,7 +48,7 @@ export async function startTestApi() {
       return;
     }
     if (url?.pathname === '/redirect') {
-      response.writeHead(302, { location: '/json' });
+      response.writeHead(302, { location: redirectLocation });
       response.end();
       return;
     }
@@ -60,6 +68,8 @@ export async function startTestApi() {
   }
   return {
     baseURL: `http://127.0.0.1:${address.port}`,
+    get hits() { return hits; },
+    slowStarted: slowStarted.promise,
     releaseSlow: slowResponseGate.resolve,
     [Symbol.asyncDispose]() {
       // Stop accepting connections before aborting requests still waiting on /slow.
