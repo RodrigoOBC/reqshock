@@ -1,6 +1,6 @@
 # Architecture and proposed public API
 
-**Status:** pre-alpha. The [local package](../README.md#verify-the-foundation) exports `ApiClient`, the `ApiResult` type and native `expect`. The other APIs remain proposals based on the approved [issue #9 research](research/playwright-api-engine.md).
+**Status:** pre-alpha. The [local package](../README.md#verify-the-foundation) exports `ApiClient`, `test`, native `expect` and the `ApiResult` and `ReqShockOptions` types. The remaining APIs are proposals based on the approved [issue #9 research](research/playwright-api-engine.md).
 
 ## Decision: extension, not a fork
 
@@ -45,13 +45,13 @@ Layers are responsibilities, not a requirement for empty directories. The librar
 
 ## Public surface
 
-See the [HTTP client reference](../README.md#send-an-http-request) for the implemented contract. Fixtures, custom assertions, reporting and the CLI below are proposals.
+See the [HTTP client](../README.md#send-an-http-request) and [fixture reference](../README.md#use-isolated-api-fixtures). Custom assertions, reporting and the CLI below are proposals.
 
 | Export | Contract |
 | --- | --- |
 | `ApiClient` | `new ApiClient(context, { baseURL })` borrows a Playwright `APIRequestContext`. Methods `get/post/put/patch/delete` accept a root-relative path and optional `headers`, `params`, `timeout`, `routeTemplate` and `json` (except GET). Return `Promise<ApiResult>`. Never assert status automatically or dispose a borrowed context. |
 | `ApiResult` | Frozen `method`, `routeTemplate` (when supplied), `status`, `durationMs` and native `response` (`APIResponse`); `json()` returns `Promise<unknown>`. Duration is elapsed monotonic wall clock for the awaited transport response, not server response time or a benchmark. |
-| `test`, `expect` | Extended native Playwright test with typed `api` and `anonymousApi` test-scoped fixtures; re-export native expect. Optional config `reqshockBearerToken` (default unset), `baseURL` required when creating clients. Consumers can extend using Playwright's own fixture mechanism. |
+| `test`, `expect`, `ReqShockOptions` | Extended Playwright test with typed `api` and `anonymousApi` test-scoped fixtures; native `expect`. Pass `reqshockBearerToken` (default unset) via `test.use` and supply an explicit `baseURL`. Consumers can use `test.extend`. |
 | `expectStatus(result, code)` | Exact status; expected/actual status diagnostic. |
 | `expectHeader(result, name, expected)` | Case-insensitive header lookup; compare exactly; missing/mismatch distinct; do not include header values in diagnostic. |
 | `expectJsonSchema(result, schema)` | Async schema assertion; strict draft-07 plus standard format validation via [AJV](https://ajv.js.org/guide/getting-started.html); no coercion, defaults or removal. Fail with safe keyword/schema/path diagnostics; invalid schema and non-JSON distinct. |
@@ -119,7 +119,9 @@ The explicit `baseURL` defines the allowed origin, not the context's hidden conf
 3. Allow only supported request options. Reserve `Host`, `Authorization`, `Proxy-Authorization` and `Cookie` case-insensitively. Set `maxRedirects: 0`, `maxRetries: 0` and `failOnStatusCode: false`. Return 3xx, 4xx and 5xx for assertions; sanitize transport exceptions.
 4. Set the request timeout explicitly to 30,000 ms by default. Overrides must be finite and positive; zero would disable the timeout. Playwright's test timeout is independent and must leave enough time for setup and the request.
 
-### Fixture ownership (proposed)
+### Fixture ownership
+
+Use `test.use` for bearer settings from consumer code. Never put secrets in global or project `use` configuration: [native JSON reports can include it](research/playwright-api-engine.md#fixture-option-checks-for-issue-4). A test-level URL matching the runner's environment fallback needs explicit project confirmation. `undefined` can reset native options to configuration defaults; select `anonymousApi` for negative authentication checks.
 
 Creating a standalone context under Playwright Test [can inherit runner options](research/playwright-api-engine.md#owned-contexts-and-safe-diagnostics). Check effective options, including nested `contextOptions`, before creation. Reject conflicting storage state, extra headers, HTTP credentials, client certificates, proxies and disabled TLS. Do not rely on omitted options to clear inherited values.
 

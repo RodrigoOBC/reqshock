@@ -4,9 +4,9 @@
 
 An open-source, API-first testing framework powered by Playwright, built for scalable, maintainable, and reliable REST API testing with TypeScript.
 
-**Pre-alpha, local package only.** The ESM package exports `ApiClient`, the
-`ApiResult` type and Playwright Test's native `expect`. There is no npm release.
-ReqShock fixtures, custom assertions, CLI and reporter are not implemented yet.
+**Pre-alpha, local package only.** The ESM package exports `test`, native
+`expect`, `ApiClient` and the `ApiResult` and `ReqShockOptions` types.
+Custom assertions, CLI and reporter are not implemented yet. No npm release.
 
 ## Why ReqShock?
 
@@ -36,7 +36,58 @@ pnpm test:pack
 `pnpm test:pack` builds and packs the library, installs the tarball and peer
 offline in a temporary project using a copy of the lockfile and the populated pnpm store, then compiles
 and runs the [consumer](tests/packaging/consumer.mts) with TypeScript 7.1.2
-and Node.js. Use `pnpm pack` to keep a tarball for local use.
+and Node.js. It also runs an [extended fixture](tests/packaging/fixtures.consumer.mts)
+through the native Playwright CLI. Use `pnpm pack` to keep a tarball for local use.
+
+## Use isolated API fixtures
+
+Import `test` from `reqshock` instead of `@playwright/test`. Both `api` and
+`anonymousApi` are `ApiClient` instances. Each requested fixture owns a separate
+Playwright request context for one test attempt. No browser fixture is needed.
+
+The example assumes your `config/settings.ts` exports `settings` with a trusted
+`baseURL` and a valid synthetic `reqshockBearerToken` for the local `/protected`
+route. Load and validate settings in your project, not in the library.
+
+```ts
+import { test, expect, type ReqShockOptions } from 'reqshock';
+import { settings } from './config/settings.js';
+
+const auth: ReqShockOptions = { reqshockBearerToken: settings.reqshockBearerToken };
+test.use({ baseURL: settings.baseURL, ...auth });
+
+test('protected access requires a bearer', async ({ api, anonymousApi }) => {
+  expect((await api.get('/protected')).status).toBe(200);
+  expect((await anonymousApi.get('/protected')).status).toBe(401);
+});
+```
+
+Save the spec beside `config/` as `access.spec.ts`. With your local API running,
+run `pnpm exec playwright test access.spec.ts`. Expect one passing test.
+
+**Keep tokens out of `defineConfig().use`.** Playwright 1.66.1's JSON reporter
+included a synthetic project token in its output during [verification](docs/research/playwright-api-engine.md#fixture-option-checks-for-issue-4).
+Use `test.use` in the spec or a `test.describe` group. Do not hardcode secrets,
+enable sensitive traces or assume native reporters redact credentials.
+
+- Set `baseURL` explicitly to an HTTP(S) origin. A project setting is also
+  supported. Do not rely on `PLAYWRIGHT_TEST_BASE_URL`. If a test override
+  equals that environment value, set it explicitly in the project as well
+  or unset the environment variable.
+- `reqshockBearerToken?: string` is unset by default. Supply the value without
+  `Bearer `. Only `api` adds the header. Blank or header-unsafe values fail
+  setup. The server decides whether a credential is valid, expired or permitted.
+  Use `anonymousApi` to omit credentials: `test.use({ reqshockBearerToken: undefined })`
+  can restore a configured default.
+- Both clients start without cookies. Each keeps cookies from its own responses
+  until teardown. Read responses during the test; even after a failure the
+  fixtures close their contexts. A retry starts with new contexts.
+- Use a clean API project. Conflicting `storageState`, extra headers, HTTP
+  credentials, client certificates, proxies, disabled TLS checks or a different
+  nested origin cause setup to fail before context creation. This includes
+  `contextOptions`. TLS verification stays enabled and redirects are not followed.
+- Native `test.extend` remains available. Setup and cleanup errors use safe
+  categories instead of forwarding native diagnostics.
 
 ## Send an HTTP request
 
@@ -65,8 +116,8 @@ slash is fine. The client validates the absolute URL it passes to Playwright,
 even if the context has another base. It neither inspects private fields nor
 probes the context. Supply a context suitable for this origin: its DNS/proxy
 routing, `Host`, cookies, credentials and TLS policy remain your responsibility.
-Credentials configured for another service could reach this origin. Only
-future ReqShock-owned fixtures will control TLS and credential isolation.
+Credentials configured for another service could reach this origin.
+Use [managed fixtures](#use-isolated-api-fixtures) for TLS and credential isolation.
 
 ### Request options and results
 
@@ -115,7 +166,9 @@ The server is not part of the tarball.
 | `/echo` | 200 JSON with `method`, ordered decoded `query` pairs (including repeats), `headers` (only `content-type` and `x-test-id` when present) and the UTF-8 `body` string. |
 | `/json` | 200 `{"ok":true}`. |
 | `/error` | 500 `{"error":"server_error"}`. Unknown paths return 404 `{"error":"not_found"}`. |
-| `/protected` | 200 `{"ok":true}` with `Authorization: Bearer test-only`; otherwise 401 `{"error":"unauthorized"}`. |
+| `/protected` | 200 for the allowed synthetic bearer, 401 for missing or invalid credentials, 403 for a configured limited principal. `startTestApi('/json', { allowed, limited })` accepts test-generated values. |
+| `/session` | Sets a test cookie and reports whether the request carried authorization or cookies, never their values. |
+| `/pair`, `/session/check` | Two-worker controls. Use `slot=a` and `slot=b` on `/session`, then `/pair` to wait for both workers. `/session/check` reports whether the cookie matches the slot. |
 | `/slow` | Sends 200 headers and resolves `api.slowStarted`. `api.releaseSlow()` releases the `{"ok":true}` body for this server's pending and future requests. |
 | `/redirect` | 302 to `/json` by default. Pass another local destination to `startTestApi(location)` for cross-origin checks. |
 | `/reset` | Closes the connection without a response. Check `api.hits` for the total number of requests received by this server. |
@@ -125,7 +178,7 @@ The server is not part of the tarball.
 
 0. [Playwright API discovery](docs/research/playwright-api-engine.md) reviewed.
 1. Package foundation, local test API and HTTP client implemented.
-2. Fixtures and API assertions, including JSON Schema validation.
+2. Isolated API fixtures implemented. API assertions and JSON Schema validation are next.
 3. ACA CLI scaffold.
 4. API operation execution report and browser-free CI validation.
 5. Release candidate (documentation evolves with every change).

@@ -1,6 +1,6 @@
 # Playwright’s API-only engine
 
-**Discovery [#9](https://github.com/RodrigoOBC/reqshock/issues/9) · Maintainer reviewed and approved · No runtime verification**
+**Discovery [#9](https://github.com/RodrigoOBC/reqshock/issues/9) · Maintainer reviewed and approved · Original discovery was read-only. [Fixture checks](#fixture-option-checks-for-issue-4) followed in #4.**
 
 Keep Playwright Test and its HTTP engine. ReqShock needs to control **where a request
 can go** and **which credentials it can carry**. Those are different guarantees.
@@ -200,9 +200,32 @@ those policies. See [header and TLS order][prepare] and [401 replay][challenge].
   close every owned context at teardown. Elapsed time includes client work and
   buffering, excludes later JSON assertions and is not server latency.
 
+### Fixture option checks for issue 4
+
+At the same pinned release, [option fixtures and configuration][option-fixtures]
+support test-scoped overrides. [Resetting an option to `undefined`][reset-option]
+can restore a configured value. **Internal observation:** this release's
+[default `baseURL` fixture][sources] reads `PLAYWRIGHT_TEST_BASE_URL`, and the
+[reset implementation][reset-impl] can restore that original fixture. The
+[negative controls](../../tests/runner/rejections.case.ts) confirmed both the
+implicit default and the explicit reset could reach context creation. Neither
+proves the caller supplied a trusted origin. A `beforeEach` hook can clear
+the environment variable after Playwright caches its value. Snapshot the
+effective policy in an [automatic test fixture][auto-order] before hooks,
+but create contexts only when requested.
+
+**Internal observation:** the [JSON reporter][json-config] copies configuration
+before replacing its `projects` list. In a local 1.66.1 run, a synthetic bearer
+set in configuration appeared at `config.filteredProjects[0].use.reqshockBearerToken`.
+Moving the value to `test.use` removed that marker from the captured output.
+The [runner checks](../../tests/integration/fixture-runner.spec.ts) scan stdout
+and stderr. This does not guarantee secrecy in native traces or other reporters.
+Keep credentials out of project configuration; use `anonymousApi` when
+credentials must be absent.
+
 ## Verification plan
 
-**Proposed only.** No runtime code, installation, upstream scripts, local tests,
+**Original discovery plan.** No runtime code, installation, upstream scripts, local tests,
 RED/GREEN results, typecheck, build, package smoke or measurements in discovery.
 Before implementation, confirm each public boundary against its approved issue. For each behavior,
 write one independent failing check, observe the intended RED, implement the
@@ -273,6 +296,11 @@ evidence on upgrades. Discovery approval does not start issue #2.
 [timing]: https://github.com/microsoft/playwright/blob/4222ebe7f99e30789ee65f29b14ac9f29f7ff9bd/docs/src/api/class-apiresponse.md#L120-L126
 [assert-doc]: https://github.com/microsoft/playwright/blob/4222ebe7f99e30789ee65f29b14ac9f29f7ff9bd/docs/src/api/class-apiresponseassertions.md#L96-L106
 [extend]: https://github.com/microsoft/playwright/blob/4222ebe7f99e30789ee65f29b14ac9f29f7ff9bd/docs/src/test-fixtures-js.md#L196-L198
+[option-fixtures]: https://github.com/microsoft/playwright/blob/4222ebe7f99e30789ee65f29b14ac9f29f7ff9bd/docs/src/test-fixtures-js.md#L462-L552
+[reset-option]: https://github.com/microsoft/playwright/blob/4222ebe7f99e30789ee65f29b14ac9f29f7ff9bd/docs/src/test-fixtures-js.md#L581-L625
+[reset-impl]: https://github.com/microsoft/playwright/blob/4222ebe7f99e30789ee65f29b14ac9f29f7ff9bd/packages/playwright/src/common/fixtures.ts#L167-L174
+[auto-order]: https://github.com/microsoft/playwright/blob/4222ebe7f99e30789ee65f29b14ac9f29f7ff9bd/docs/src/test-fixtures-js.md#L693-L705
+[json-config]: https://github.com/microsoft/playwright/blob/4222ebe7f99e30789ee65f29b14ac9f29f7ff9bd/packages/playwright/src/reporters/json.ts#L67-L86
 [order]: https://github.com/microsoft/playwright/blob/4222ebe7f99e30789ee65f29b14ac9f29f7ff9bd/docs/src/test-fixtures-js.md#L632-L644
 [cli]: https://github.com/microsoft/playwright/blob/4222ebe7f99e30789ee65f29b14ac9f29f7ff9bd/docs/src/test-cli-js.md#L88-L113
 [test-timeout]: https://github.com/microsoft/playwright/blob/4222ebe7f99e30789ee65f29b14ac9f29f7ff9bd/docs/src/test-timeouts-js.md#L10-L25
